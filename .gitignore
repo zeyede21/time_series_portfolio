@@ -1,0 +1,33 @@
+# Ignore virtual environments
+venv/
+env/
+.ts-forecast-env/
+ts-forecast-env/
+*.env
+
+# Ignore data files
+data/
+*.csv
+*.xlsx
+*.xls
+*.parquet
+*.feather
+
+# Ignore Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pkl
+
+# Ignore Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+# Ignore outputs
+outputs/
+figures/
+reports/
+
+# Ignore system files
+.DS_Store
+Thumbs.db
