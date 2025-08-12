@@ -1,6 +1,7 @@
 # Ignore virtual environments
 venv/
 env/
+.venv
 .ts-forecast-env/
 ts-forecast-env/
 *.env

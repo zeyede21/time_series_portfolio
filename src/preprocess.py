@@ -1,66 +1,53 @@
-# Preprocess
-# preprocess.py
-import pandas as pd
-import numpy as np
+import yfinance as yf
 from pathlib import Path
+import pandas as pd
 
-# Define TICKERS
-TICKERS = ["TSLA", "BND", "SPY"]
+# Constants
+TICKERS = ["TSLA", "SPY", "BND"]
+START = "2015-07-01"
+END = "2025-07-31"
 
-DATA_DIR = Path("D:/10Academy1/time_series_portfolio/data")
-OUT_DIR = DATA_DIR
+# Define the data directory
+DATA_DIR = Path(r'D:\10Academy1\time_series_portfolio\data')
+DATA_DIR.mkdir(exist_ok=True)
 
-def load_clean(ticker):
-    path = DATA_DIR / f"{ticker}.csv"
-
-    # Read two header rows
-    df = pd.read_csv(path, header=[0, 1])
-
-    # Flatten multi-level columns (e.g., ('Close','BND') -> 'Close')
-    df.columns = [col[0] if isinstance(col, tuple) else col for col in df.columns]
-
-    # Rename 'Price' to 'Date' if needed and set index
-    if 'Date' in df.columns:
-        df['Date'] = pd.to_datetime(df['Date'])
-        df.set_index('Date', inplace=True)
-
-    # Ensure Adj Close exists
-    if "Adj Close" not in df.columns:
-        df["Adj Close"] = df["Close"]
-
-    # Keep only the expected columns
-    cols = ["Open", "High", "Low", "Close", "Adj Close", "Volume"]
-    df = df[cols]
-
-    # Resample to business days & forward-fill Adj Close
-    df = df.asfreq("B")
-    df["Adj Close"] = df["Adj Close"].ffill()
-
-    # Add returns & volatility
-    df["return"] = df["Adj Close"].pct_change()
-    df["vol_20"] = df["return"].rolling(window=20).std() * np.sqrt(252)
-
+# Function to fetch and save data
+def fetch_and_save(ticker, start=START, end=END, out_dir=DATA_DIR):
+    df = yf.download(ticker, start=start, end=end, progress=False)
+    df.index.name = "Date"
+    out_path = out_dir / f"{ticker}.csv"
+    df.to_csv(out_path)
+    print(f"Saved {ticker} -> {out_path}")
     return df
 
+# Function to load data from CSV (fetches if missing)
+def load(ticker, data_dir=DATA_DIR):
+    filepath = data_dir / f"{ticker}.csv"
+    if not filepath.exists():
+        print(f"Fetching data for {ticker}...")
+        fetch_and_save(ticker, out_dir=data_dir)
+    df = pd.read_csv(filepath, parse_dates=["Date"], index_col="Date")
+    return df
 
+# Function to clean and process data
+def load_clean(ticker, data_dir=DATA_DIR):
+    df = pd.read_csv(data_dir / f"{ticker}.csv")
+    print(f"Columns for {ticker}: {df.columns.tolist()}")
+    if "Adj Close" in df.columns:
+        df["Adj Close"] = df["Adj Close"].ffill()
+    elif "Close" in df.columns:
+        df["Close"] = df["Close"].ffill()
+    else:
+        print(f"Warning: Neither 'Adj Close' nor 'Close' found for {ticker}.")
+    return df
 
-def prepare_all(tickers=["TSLA", "BND", "SPY"]):
-    dfs = {}
+# New: Function to process multiple tickers and return cleaned prices dict
+def process_tickers(tickers=TICKERS, data_dir=DATA_DIR):
+    prices = {}
     for t in tickers:
-        df = load_clean(t)  # Use the correct function call
-        # Explicitly avoid the FutureWarning by setting fill_method=None
-        df["return"] = df["Adj Close"].pct_change(fill_method=None)
-        dfs[t] = df
-        df.to_csv(OUT_DIR / f"{t}_clean.csv")
-    
-    # Join returns into one DataFrame
-    returns = pd.DataFrame({t: dfs[t]["return"] for t in tickers})
-    returns.to_csv(OUT_DIR / "returns.csv")
-    
-    print("Saved cleaned files and returns.csv")
-    return dfs, returns
-
-
-
-if __name__ == "__main__":
-    prepare_all()
+        df = load_clean(t, data_dir)
+        clean_path = data_dir / f"{t}_clean.csv"
+        df.to_csv(clean_path, index=False)
+        print(f"Cleaned and saved {t} -> {clean_path}")
+        prices[t] = df
+    return prices
